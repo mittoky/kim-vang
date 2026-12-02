@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kim Vàng: Qua Cổng</title>
+<meta name="theme-color" content="#0f2240">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kim Vàng">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="config.js"></script>
+<script type="module">
+const cfg=window.LB_CONFIG||{};
+window.lbReady=(async()=>{
+  if(!cfg.url||!cfg.key)return null;
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  const sb=createClient(cfg.url,cfg.key);
+  let {data:{session}}=await sb.auth.getSession();
+  if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+  const uid=session.user.id;
+  let cb=null,err=null;
+  async function pull(){const {data,error}=await sb.from('scores').select('id,name,best').order('best',{ascending:false}).limit(200);if(error){err&&err(error);return}cb&&cb(data)}
+  return{uid,
+    watch:(c,e)=>{cb=c;err=e;pull();setInterval(()=>{if(!document.hidden)pull()},8000);return()=>{}},
+    save:async d=>{const {error}=await sb.from('scores').upsert({id:uid,name:d.name,best:d.best,at:d.at});if(error)throw error;pull()}};
+})().catch(()=>null);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade đêm, vui mà căng thẳng
+   IDEA: đồng hồ đo áp suất cổ, kim lắc qua lại
+   PICTURE: mặt đồng hồ lớn giữa màn hình, vùng vàng là nơi phải chạm
+   COLOUR and TYPE: xanh đêm, vàng mật, kem; cổng đổi sang đỏ rượu; Baloo 2
+   LAYOUT: điểm trên cùng, đồng hồ giữa, thanh thời gian dưới */
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0f2240;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:"Baloo 2",system-ui,sans-serif;color:#fff6e3}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:rgba(8,16,34,.86);backdrop-filter:blur(3px)}
+#ov.hide{display:none}
+.box{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px;margin:auto 0}
+h1{font-size:clamp(40px,12vw,56px);line-height:1;color:#ffc93c;text-align:center;font-weight:800}
+.sub{text-align:center;color:rgba(255,246,227,.8);font-size:15px;line-height:1.35}
+.res{text-align:center}.res b{display:block;font-size:clamp(64px,20vw,92px);line-height:1;color:#fff6e3}
+.why{color:#ff6b6b;font-size:26px;font-weight:800;text-align:center;line-height:1.1}
+.nb{color:#ffc93c;font-weight:700;text-align:center;font-size:20px}
+label{font-size:14px;color:rgba(255,246,227,.75)}
+input{width:100%;font:600 18px "Baloo 2",system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:2px solid #e8d3a6;background:#0f2240;color:#fff6e3;outline:none}
+input:focus{border-color:#ffc93c}
+button{font:800 22px "Baloo 2",system-ui,sans-serif;min-height:54px;border:0;border-radius:14px;background:#ffc93c;color:#2a1a00;cursor:pointer;box-shadow:0 4px 0 #b8861a}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b8861a}
+button:disabled{opacity:.45}
+.lb{background:rgba(255,246,227,.07);border:1px solid rgba(255,246,227,.15);border-radius:14px;padding:10px 12px}
+.lb h2{font-size:17px;color:#ffc93c;display:flex;justify-content:space-between;align-items:baseline}
+.lb h2 span{font-size:13px;color:rgba(255,246,227,.6);font-weight:500}
+.lb ol{list-style:none;margin-top:4px}
+.lb li{display:grid;grid-template-columns:2em 1fr auto;gap:6px;padding:4px 6px;border-radius:8px;font-size:16px;align-items:center}
+.lb li .r{color:rgba(255,246,227,.55);font-weight:700}
+.lb li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb li .s{font-weight:800;font-variant-numeric:tabular-nums}
+.lb li.me{background:rgba(255,201,60,.2)}
+.lb li:nth-child(1) .r{color:#ffc93c}
+.lb li.empty{display:block;color:rgba(255,246,227,.6);font-size:14px;padding:6px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Trò chơi Kim Vàng: chạm khi kim nằm trong vùng vàng"></canvas>
+<div id="ov"><div class="box" id="box"></div></div>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+const KEY='kimvang_best';
+let best=0;try{best=+localStorage.getItem(KEY)||0}catch(e){}
+function saveBest(){try{localStorage.setItem(KEY,best)}catch(e){}}
+
+// âm thanh
+let ac=null;
+function beep(f,d,type,vol){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=vol||.12;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+
+const MIN=-Math.PI*0.42,MAX=Math.PI*0.42; // góc kim (0 = thẳng đứng)
+let state='menu'; // menu | play | dead
+let score,ang,dir,speed,zone,zw,decoy,timeLeft,timeMax,gate,gateNeed,gateHits,gateLevel,drift,pops,shake,flash,deadAt,nextGate,combo;
+
+function rnd(a,b){return a+Math.random()*(b-a)}
+function newZone(){
+  const w=gate?Math.max(0.1,0.17-gateLevel*0.007):Math.max(0.13,0.42-score*0.0016);
+  zw=w;
+  let c,tries=0;
+  do{c=rnd(MIN+w/2+0.04,MAX-w/2-0.04);tries++}while(Math.abs(c-ang)<0.35&&tries<20);
+  zone=c;
+  const tw=(score%100)>=50; // nửa sau mỗi trăm: vùng trôi
+  drift=gate?(Math.random()<.5?-1:1)*(0.22+gateLevel*0.04):(tw?(Math.random()<.5?-1:1)*0.15:0);
+  decoy=null;
+  if(gate){ // vùng đỏ giả
+    let d,t=0;do{d=rnd(MIN+0.1,MAX-0.1);t++}while(Math.abs(d-zone)<w+0.12&&t<30);
+    decoy={c:d,w:0.16+gateLevel*0.01};
+  }
+}
+function start(){
+  score=0;ang=0;dir=1;combo=0;gate=false;gateLevel=0;gateHits=0;nextGate=100;
+  pops=[];shake=0;flash=0;
+  setDifficulty();newZone();timeLeft=timeMax;state='play';
+}
+function setDifficulty(){
+  speed=Math.min(1.7+score*0.011,4.6);
+  timeMax=Math.max(1.6,3.6-score*0.004);
+  if(gate){speed=Math.min(speed*1.15,5.2);timeMax=Math.max(1.8,3-gateLevel*0.1)}
+}
+function pop(text,color,size){pops.push({t:text,c:color,s:size||34,y:0,a:1})}
+
+function inArc(a,c,w){return Math.abs(a-c)<=w/2}
+function tap(){
+  if(state!=='play')return;
+  if(gate&&decoy&&inArc(ang,decoy.c,decoy.w)&&!inArc(ang,zone,zw)){die('Chạm phải vùng đỏ!');return}
+  if(inArc(ang,zone,zw)){
+    const perfect=Math.abs(ang-zone)<=zw*0.17;
+    if(gate){
+      gateHits++;beep(500+gateHits*80,.12,'triangle');
+      pop(gateHits+' / '+gateNeed,'#ffc93c');
+      if(gateHits>=gateNeed){
+        gate=false;score+=10;nextGate+=100;flash=1;
+        pop('QUA CỔNG! +10','#7cf0b0',44);beep(880,.25,'triangle');setTimeout(()=>beep(1320,.3,'triangle'),120);
+      }
+    }else{
+      combo=perfect?combo+1:0;
+      const add=perfect?(combo>=3?3:2):1;
+      score+=add;
+      pop(perfect?(combo>=3?'CHUẨN x3!':'CHUẨN! +2'):'+1',perfect?'#fff':'#ffc93c',perfect?40:30);
+      beep(perfect?990:700,.09,'square',.06);
+      if(score>=nextGate){ // vào cổng
+        gate=true;gateLevel=nextGate/100;gateNeed=Math.min(3+gateLevel,9);gateHits=0;score=nextGate;
+        pop('CỔNG '+nextGate+'!','#ff6b6b',48);beep(200,.4,'sawtooth',.1);buzz(80);
+      }
+    }
+    dir=-dir;setDifficulty();newZone();timeLeft=timeMax;
+  }else die(gate?'Trượt cổng '+nextGate+'!':'Trượt rồi!');
+}
+let reason='';
+function die(r){
+  reason=r;state='dead';deadAt=performance.now();shake=14;
+  beep(140,.5,'sawtooth',.14);buzz([60,40,120]);
+  newBest=score>best;if(newBest){best=score;saveBest()}
+  submitBest();
+  setTimeout(()=>{if(state==='dead')showDead()},450);
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+addEventListener('keydown',e=>{if(state==='play'&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();tap()}else if(state==='dead'&&e.code==='Enter'){const a=document.getElementById('again');if(a&&!a.disabled)a.click()}});
+
+let last=performance.now();
+function step(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(state==='play'){
+    ang+=dir*speed*dt;
+    if(ang>MAX){ang=MAX-(ang-MAX);dir=-1}
+    if(ang<MIN){ang=MIN+(MIN-ang);dir=1}
+    if(drift){zone+=drift*dt;if(zone>MAX-zw/2||zone<MIN+zw/2){drift=-drift;zone=Math.max(MIN+zw/2,Math.min(MAX-zw/2,zone))}}
+    if(decoy&&gate){decoy.c-=drift*dt*0.8;decoy.c=Math.max(MIN+decoy.w/2,Math.min(MAX-decoy.w/2,decoy.c))}
+    timeLeft-=dt;if(timeLeft<=0)die('Hết giờ!');
+  }else if(state==='menu'){ang=Math.sin(now/600)*MAX*0.8}
+  shake*=0.88;flash*=0.93;
+  for(const p of pops){p.y+=60*dt;p.a-=dt*1.1}
+  pops=pops.filter(p=>p.a>0);
+  draw(now);requestAnimationFrame(step);
+}
+
+function arc(cx,cy,r,a1,a2,w,col){ctx.beginPath();ctx.arc(cx,cy,r,a1-Math.PI/2,a2-Math.PI/2);ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke()}
+function txt(t,x,y,size,col,weight,align){ctx.font=(weight||800)+' '+size+'px "Baloo 2",system-ui,sans-serif';ctx.fillStyle=col;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.fillText(t,x,y)}
+
+function draw(now){
+  const gateBg=gate&&state!=='menu';
+  const g=ctx.createLinearGradient(0,0,0,H);
+  if(gateBg){g.addColorStop(0,'#3d0b1c');g.addColorStop(1,'#1a0410')}else{g.addColorStop(0,'#16325c');g.addColorStop(1,'#0a1830')}
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // sao nền
+  ctx.fillStyle='rgba(255,246,227,.25)';
+  for(let i=0;i<40;i++){const x=(i*97.3%1)*W,y=((i*0.6180339)%1)*H*0.9;const s=(Math.sin(now/700+i)+1)*0.8+0.4;ctx.fillRect((i*137)%W,y,s,s)}
+  ctx.save();
+  if(shake>0.5)ctx.translate(rnd(-shake,shake),rnd(-shake,shake));
+  const R=Math.min(W*0.42,H*0.34,260);
+  const cx=W/2,cy=H*0.56;
+  // thân đồng hồ
+  ctx.beginPath();ctx.arc(cx,cy,R+26,0,Math.PI*2);
+  const bg=ctx.createRadialGradient(cx-R*0.3,cy-R*0.4,R*0.1,cx,cy,R+26);
+  bg.addColorStop(0,gateBg?'#5a1830':'#244a80');bg.addColorStop(1,gateBg?'#2a0816':'#0e2142');
+  ctx.fillStyle=bg;ctx.fill();
+  ctx.lineWidth=6;ctx.strokeStyle=gateBg?'#ff6b6b':'#e8d3a6';ctx.stroke();
+  // vạch chia
+  for(let i=0;i<=20;i++){const a=MIN+(MAX-MIN)*i/20-Math.PI/2;const r1=R-6,r2=R-(i%5?16:28);
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);ctx.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);ctx.lineWidth=i%5?2:4;ctx.strokeStyle='rgba(255,246,227,.45)';ctx.stroke()}
+  // rãnh
+  arc(cx,cy,R*0.78,MIN,MAX,R*0.2,'rgba(0,0,0,.28)');
+  if(state!=='menu'||true){
+    if(decoy&&gate&&state!=='menu')arc(cx,cy,R*0.78,decoy.c-decoy.w/2,decoy.c+decoy.w/2,R*0.2,'#e8404a');
+    if(zone!=null){
+      const zc=state==='menu'?0.1:zone,zz=state==='menu'?0.4:zw;
+      arc(cx,cy,R*0.78,zc-zz/2,zc+zz/2,R*0.2,'#ffc93c');
+      if(!gate||state==='menu')arc(cx,cy,R*0.78,zc-zz*0.17,zc+zz*0.17,R*0.2,'#fff6e3');
+    }
+  }
+  // kim
+  const a=ang-Math.PI/2,L=R*0.95;
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.moveTo(cx+Math.cos(a+Math.PI/2)*7,cy+Math.sin(a+Math.PI/2)*7);ctx.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L);ctx.lineTo(cx+Math.cos(a-Math.PI/2)*7,cy+Math.sin(a-Math.PI/2)*7);ctx.closePath();
+  ctx.fillStyle='#fff6e3';ctx.fill();ctx.restore();
+  ctx.beginPath();ctx.arc(cx,cy,16,0,Math.PI*2);ctx.fillStyle=gateBg?'#ff6b6b':'#ffc93c';ctx.fill();
+  ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fillStyle='#0f2240';ctx.fill();
+  // thanh thời gian
+  if(state==='play'){
+    const bw=Math.min(W*0.7,340),bx=cx-bw/2,by=cy+R*0.45;
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(bx,by,bw,12);
+    const p=Math.max(0,timeLeft/timeMax);ctx.fillStyle=p<.3?'#ff6b6b':'#7cf0b0';ctx.fillRect(bx,by,bw*p,12);
+  }
+  // chữ nổi
+  for(const p of pops){ctx.globalAlpha=Math.max(0,p.a);txt(p.t,cx,cy-R*0.35-p.y,p.s,p.c);ctx.globalAlpha=1}
+  ctx.restore();
+  if(flash>0.02){ctx.fillStyle='rgba(124,240,176,'+flash*0.35+')';ctx.fillRect(0,0,W,H)}
+  // HUD
+  if(state!=='play')return;
+  const top=Math.max(14,H*0.03);
+  const lead=board[0];
+  txt(lead?('Top 1: '+clip(lead.name,14)+' · '+lead.best):'Chưa ai có điểm',W/2,top+10,14,'rgba(255,246,227,.65)',600);
+  txt(String(score),W/2,top+52,Math.min(72,W*0.18),gate?'#ff6b6b':'#fff6e3');
+  txt(myName+' · kỷ lục '+best,W/2,top+96,15,'rgba(255,246,227,.7)',600);
+  if(gate){
+    txt('CỔNG '+nextGate+': trúng '+gateNeed+' lần liên tiếp, né vùng đỏ',W/2,top+122,Math.min(16,W*0.042),'#ffb3b3',600);
+    const n=gateNeed,sz=22,sx=W/2-(n-1)*sz/2;
+    for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(sx+i*sz,top+146,7,0,Math.PI*2);ctx.fillStyle=i<gateHits?'#ffc93c':'rgba(255,255,255,.2)';ctx.fill()}
+  }else{
+    txt('Còn '+(nextGate-score)+' điểm tới CỔNG '+nextGate,W/2,top+122,15,'rgba(255,246,227,.6)',500);
+    if(score%100>=50)txt('Vùng vàng đang trôi!',W/2,top+144,14,'#ffc93c',600);
+  }
+}
+function clip(t,n){t=String(t);return t.length>n?t.slice(0,n-1)+'…':t}
+
+// ---- Tên người chơi + bảng xếp hạng chung ----
+const NKEY='kimvang_name';
+let myName='';try{myName=localStorage.getItem(NKEY)||''}catch(e){}
+let board=[],myId=null,db=null,canWrite=true,lbNote='Đang tải…',savedBest=0,saving=false;
+const ov=document.getElementById('ov'),box=document.getElementById('box');
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function cleanName(t){return String(t||'').replace(/\s+/g,' ').trim().slice(0,16)}
+function lbHTML(){
+  let rows='';
+  const list=board.slice(0,10);
+  const meIdx=board.findIndex(r=>r.id===myId);
+  list.forEach((r,i)=>{rows+='<li class="'+(r.id===myId?'me':'')+'"><span class="r">'+(i+1)+'</span><span class="n">'+esc(r.name)+'</span><span class="s">'+esc(r.best)+'</span></li>'});
+  if(meIdx>=10){const r=board[meIdx];rows+='<li class="me"><span class="r">'+(meIdx+1)+'</span><span class="n">'+esc(r.name)+'</span><span class="s">'+esc(r.best)+'</span></li>'}
+  if(!rows)rows='<li class="empty">'+esc(lbNote)+'</li>';
+  return '<div class="lb"><h2>Bảng xếp hạng <span>'+(board.length?board.length+' người chơi':'')+'</span></h2><ol>'+rows+'</ol></div>';
+}
+function showMenu(){
+  state='menu';ov.classList.remove('hide');
+  box.innerHTML='<h1>KIM VÀNG</h1><p class="sub">Chạm khi kim nằm trong vùng vàng. Trúng vạch trắng ở giữa được +2. Mỗi mốc 100, 200, 300… là một CỔNG khó.</p>'+
+  '<label for="nm">Tên người chơi</label><input id="nm" maxlength="16" autocomplete="nickname" placeholder="Nhập tên của bạn">'+
+  '<button id="go">Chơi</button>'+lbHTML()+(canWrite?'':'<p class="sub">Điểm của bạn chỉ lưu trên máy này (chưa kết nối được bảng chung).</p>');
+  const nm=document.getElementById('nm'),go=document.getElementById('go');
+  nm.value=myName;go.disabled=!cleanName(nm.value);
+  nm.addEventListener('input',()=>{go.disabled=!cleanName(nm.value)});
+  nm.addEventListener('keydown',e=>{if(e.key==='Enter'&&!go.disabled)go.click()});
+  go.addEventListener('click',()=>{myName=cleanName(nm.value);try{localStorage.setItem(NKEY,myName)}catch(e){}renameIfNeeded();begin()});
+}
+function showDead(){
+  ov.classList.remove('hide');
+  const rank=board.findIndex(r=>r.id===myId);
+  box.innerHTML='<div class="why">'+esc(reason)+'</div><div class="res"><b>'+score+'</b></div>'+
+  '<div class="nb">'+(newBest?'KỶ LỤC MỚI!':'Kỷ lục của bạn: '+best)+(rank>=0?' · Hạng '+(rank+1):'')+'</div>'+
+  '<button id="again">Chơi lại</button>'+lbHTML()+'<button id="chg" style="background:transparent;color:#fff6e3;box-shadow:none;font-size:16px;min-height:44px">Đổi tên</button>';
+  const a=document.getElementById('again');a.disabled=true;setTimeout(()=>{a.disabled=false},600);
+  a.addEventListener('click',begin);
+  document.getElementById('chg').addEventListener('click',showMenu);
+}
+function refreshOverlay(){
+  if(ov.classList.contains('hide'))return;
+  const lb=box.querySelector('.lb');if(lb)lb.outerHTML=lbHTML();
+}
+function begin(){if(!myName){showMenu();return}ov.classList.add('hide');start();beep(660,.15)}
+let newBest=false;
+async function submitBest(){
+  if(!db||!myId||!canWrite||best<=savedBest||saving)return;
+  saving=true;const v=best;
+  try{await db.doc('scores/'+myId).set({name:myName,best:v,at:Date.now()});savedBest=v}
+  catch(e){if(e&&/invalid_argument|permission/.test(e.code||''))canWrite=false}
+  saving=false;if(best>savedBest&&canWrite)submitBest();
+}
+async function renameIfNeeded(){
+  if(!db||!myId||!canWrite)return;
+  const mine=board.find(r=>r.id===myId);
+  if(mine&&mine.name!==myName){try{await db.doc('scores/'+myId).set({name:myName,best:Math.max(best,mine.best),at:Date.now()})}catch(e){}}
+  else if(!mine&&best>0){savedBest=0;submitBest()}
+}
+(async()=>{
+  try{
+    await new Promise(r=>document.readyState==='loading'?addEventListener('DOMContentLoaded',r):r());
+    const lb=window.lbReady?await window.lbReady:null;
+    if(!lb){lbNote='Bảng xếp hạng chung chưa được bật.';canWrite=false;refreshOverlay();return}
+    myId=lb.uid;
+    db={doc:p=>({set:d=>lb.save(d)})};
+    let timer=setTimeout(()=>{if(!board.length){lbNote='Chưa tải được bảng xếp hạng, kiểm tra mạng.';refreshOverlay()}},10000);
+    lb.watch(rows=>{
+      clearTimeout(timer);
+      board=rows.map(v=>({id:v.id,name:cleanName(v.name)||'Ẩn danh',best:Math.max(0,Math.floor(+v.best||0))}));
+      lbNote='Chưa ai có điểm. Bạn là người đầu tiên!';
+      const mine=board.find(r=>r.id===myId);
+      if(mine){savedBest=Math.max(savedBest,mine.best);if(mine.best>best){best=mine.best;saveBest()}if(!myName){myName=mine.name}}
+      refreshOverlay();
+      if(best>savedBest)submitBest();
+    },()=>{clearTimeout(timer);lbNote='Chưa tải được bảng xếp hạng.';refreshOverlay()});
+  }catch(e){lbNote='Không kết nối được bảng xếp hạng.';canWrite=false;refreshOverlay()}
+})();
+showMenu();zone=0.1;zw=0.4;ang=0;pops=[];shake=0;flash=0;score=0;nextGate=100;gate=false;
+requestAnimationFrame(step);
+}
+</script>
+</body>
+</html>
