@@ -8,3 +8,6 @@ alter table public.scores enable row level security;
 create policy "ai cung xem duoc" on public.scores for select using (true);
 create policy "tu ghi diem cua minh" on public.scores for insert with check (auth.uid() = id);
 create policy "tu sua diem cua minh" on public.scores for update using (auth.uid() = id) with check (auth.uid() = id);
+grant usage on schema public to anon, authenticated;
+grant select on public.scores to anon, authenticated;
+grant insert, update on public.scores to authenticated;
